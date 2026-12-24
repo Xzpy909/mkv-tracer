@@ -92,29 +92,49 @@ fn adler32(data: &[u8]) -> u32 {
 /// Reads bits, the lowest of each byte first.
 struct Bits<'a> {
     data: &'a [u8],
-    buffer: u32,
+    buffer: u64,
     count: u32,
 }
 
 impl Bits<'_> {
-    /// Takes up to 16 bits.
-    fn take(&mut self, count: u32) -> Result<u32> {
-        while self.count < count {
-            let (&byte, rest) = self.data.split_first().ok_or(INVALID)?;
+    /// Fills the buffer to at least 56 bits, or with all bits that are left.
+    fn refill(&mut self) {
+        while self.count <= 56 {
+            let Some((&byte, rest)) = self.data.split_first() else {
+                return;
+            };
             self.data = rest;
-            self.buffer |= u32::from(byte) << self.count;
+            self.buffer |= u64::from(byte) << self.count;
             self.count += 8;
         }
-        let value = self.buffer & ((1 << count) - 1);
+    }
+
+    fn skip(&mut self, count: u32) -> Result<()> {
+        self.count = self.count.checked_sub(count).ok_or(INVALID)?;
         self.buffer >>= count;
-        self.count -= count;
+        Ok(())
+    }
+
+    /// Takes up to 16 bits.
+    fn take(&mut self, count: u32) -> Result<u32> {
+        if self.count < count {
+            self.refill();
+        }
+        let value = self.buffer as u32 & ((1 << count) - 1);
+        self.skip(count)?;
         Ok(value)
     }
 }
 
+/// Codes up to this length are looked up at once.
+const FAST_BITS: u32 = 10;
+
 /// A Huffman code: how many codes there are of each length, and the symbols in
 /// the order of their codes.
 struct Code {
+    /// For the next `FAST_BITS` bits, the symbol times 16 plus the length of
+    /// its code, or 0 if the code is longer.
+    fast: Vec<u16>,
     counts: [u16; MAX_BITS + 1],
     symbols: Vec<u16>,
 }
@@ -143,10 +163,37 @@ impl Code {
                 *place += 1;
             }
         }
-        Ok(Code { counts, symbols })
+        let mut fast = vec![0; 1 << FAST_BITS];
+        let mut index = 0;
+        let mut code = 0u32;
+        for length in 1..=FAST_BITS {
+            for _ in 0..counts[length as usize] {
+                // The first bit of a code is the lowest one in the data.
+                let first = code.reverse_bits() >> (32 - length);
+                for place in (first as usize..fast.len()).step_by(1 << length) {
+                    fast[place] = symbols[index] << 4 | length as u16;
+                }
+                index += 1;
+                code += 1;
+            }
+            code <<= 1;
+        }
+        Ok(Code {
+            fast,
+            counts,
+            symbols,
+        })
     }
 
     fn decode(&self, bits: &mut Bits) -> Result<usize> {
+        if bits.count < MAX_BITS as u32 {
+            bits.refill();
+        }
+        let entry = self.fast[bits.buffer as usize & ((1 << FAST_BITS) - 1)];
+        if entry != 0 {
+            bits.skip(u32::from(entry) & 15)?;
+            return Ok(usize::from(entry >> 4));
+        }
         let mut code = 0;
         let mut first = 0;
         let mut index = 0;
@@ -202,8 +249,14 @@ fn stored(bits: &mut Bits, out: &mut Vec<u8>, limit: usize) -> Result<()> {
     if bits.take(16)? != size ^ 0xffff {
         return Err(INVALID);
     }
-    // No bits are left over here, because at most 16 were asked for at a time.
-    let (part, rest) = bits.data.split_at_checked(size as usize).ok_or(INVALID)?;
+    // Whole bytes may be left in the buffer.
+    let mut size = size as usize;
+    while size > 0 && bits.count > 0 {
+        check_size(out.len() + 1, limit)?;
+        out.push(bits.take(8)? as u8);
+        size -= 1;
+    }
+    let (part, rest) = bits.data.split_at_checked(size).ok_or(INVALID)?;
     check_size(out.len() + part.len(), limit)?;
     out.extend_from_slice(part);
     bits.data = rest;
@@ -275,8 +328,13 @@ fn compressed(
         };
         let start = out.len().checked_sub(distance as usize).ok_or(INVALID)?;
         check_size(out.len() + length, limit)?;
-        for at in start..start + length {
-            out.push(out[at]);
+        if start + length <= out.len() {
+            out.extend_from_within(start..start + length);
+        } else {
+            // The part to repeat overlaps with the result.
+            for at in start..start + length {
+                out.push(out[at]);
+            }
         }
     }
 }

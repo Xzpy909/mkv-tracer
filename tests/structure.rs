@@ -314,6 +314,51 @@ fn seeking_and_choosing_tracks() {
     assert_eq!(frames(&mut file).len(), 2);
 }
 
+/// Large enough that seeking does not go through all clusters.
+#[test]
+fn seeking_in_a_large_file_without_index() {
+    let tracks = [track(1, VIDEO, "V_VP8", &[]), track(2, VIDEO, "V_VP8", &[])];
+    let mut file = ebml_header("matroska");
+    file.extend(header(SEGMENT, None));
+    file.extend(master(TRACKS, &tracks));
+    // Looks like a cluster, with a time that is far too late.
+    let decoy = [header(CLUSTER, None), b"\xe7\x83\xff\xff".to_vec()].concat();
+    let data = decoy.repeat(30_000 / decoy.len());
+    for n in 0..800 {
+        // Every other cluster has a size.
+        let blocks = [
+            simple_block(1, 0, KEY, &data),
+            simple_block(1, 5, 0, &data),
+            // Only one key frame, near the start.
+            simple_block(2, 5, if n == 3 { KEY } else { 0 }, b"x"),
+        ];
+        match n % 2 {
+            0 => file.extend(cluster(n * 10, &blocks)),
+            _ => {
+                file.extend(header(CLUSTER, None));
+                file.extend(unsigned(0xe7, n * 10));
+                file.extend(blocks.concat());
+            }
+        }
+    }
+    let mut file = open(file);
+    let mut after = |track, time: i64| {
+        file.seek(track, time * 1_000_000).unwrap();
+        loop {
+            let frame = file.next_frame().unwrap().unwrap();
+            if frame.track() == track {
+                assert!(frame.is_key());
+                return frame.time().unwrap() / 1_000_000;
+            }
+        }
+    };
+    for time in [0, 9, 10, 2345, 4000, 7985, 7990, 100_000] {
+        assert_eq!(after(1, time), (time / 10 * 10).min(7990), "{time}");
+    }
+    assert_eq!(after(2, 7995), 35);
+    assert_eq!(after(2, 0), 35);
+}
+
 #[test]
 fn other_formats() {
     let is_unknown = |data: Vec<u8>| {
