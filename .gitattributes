@@ -1,0 +1,3 @@
+*.mkv binary
+*.webm binary
+*.sh text eol=lf

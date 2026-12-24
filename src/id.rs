@@ -1,0 +1,175 @@
+//! Element IDs, with their length marker (RFC 8794 and RFC 9559).
+
+pub const EBML: u32 = 0x1a45_dfa3;
+pub const DOC_TYPE: u32 = 0x4282;
+
+pub const SEGMENT: u32 = 0x1853_8067;
+
+pub const SEEK_HEAD: u32 = 0x114d_9b74;
+pub const SEEK: u32 = 0x4dbb;
+pub const SEEK_ID: u32 = 0x53ab;
+pub const SEEK_POSITION: u32 = 0x53ac;
+
+pub const INFO: u32 = 0x1549_a966;
+pub const SEGMENT_UUID: u32 = 0x73a4;
+pub const PREV_UUID: u32 = 0x3c_b923;
+pub const NEXT_UUID: u32 = 0x3e_b923;
+pub const TIMESTAMP_SCALE: u32 = 0x2a_d7b1;
+pub const DURATION: u32 = 0x4489;
+pub const DATE_UTC: u32 = 0x4461;
+pub const TITLE: u32 = 0x7ba9;
+pub const MUXING_APP: u32 = 0x4d80;
+pub const WRITING_APP: u32 = 0x5741;
+
+pub const CLUSTER: u32 = 0x1f43_b675;
+pub const TIMESTAMP: u32 = 0xe7;
+pub const SIMPLE_BLOCK: u32 = 0xa3;
+pub const BLOCK_GROUP: u32 = 0xa0;
+pub const BLOCK: u32 = 0xa1;
+pub const BLOCK_ADDITIONS: u32 = 0x75a1;
+pub const BLOCK_MORE: u32 = 0xa6;
+pub const BLOCK_ADDITIONAL: u32 = 0xa5;
+pub const BLOCK_ADD_ID: u32 = 0xee;
+pub const BLOCK_DURATION: u32 = 0x9b;
+pub const REFERENCE_BLOCK: u32 = 0xfb;
+pub const DISCARD_PADDING: u32 = 0x75a2;
+
+pub const TRACKS: u32 = 0x1654_ae6b;
+pub const TRACK_ENTRY: u32 = 0xae;
+pub const TRACK_NUMBER: u32 = 0xd7;
+pub const TRACK_UID: u32 = 0x73c5;
+pub const TRACK_TYPE: u32 = 0x83;
+pub const FLAG_ENABLED: u32 = 0xb9;
+pub const FLAG_DEFAULT: u32 = 0x88;
+pub const FLAG_FORCED: u32 = 0x55aa;
+pub const FLAG_HEARING_IMPAIRED: u32 = 0x55ab;
+pub const FLAG_VISUAL_IMPAIRED: u32 = 0x55ac;
+pub const FLAG_TEXT_DESCRIPTIONS: u32 = 0x55ad;
+pub const FLAG_ORIGINAL: u32 = 0x55ae;
+pub const FLAG_COMMENTARY: u32 = 0x55af;
+pub const DEFAULT_DURATION: u32 = 0x23_e383;
+pub const TRACK_TIMESTAMP_SCALE: u32 = 0x23_314f;
+pub const BLOCK_ADDITION_MAPPING: u32 = 0x41e4;
+pub const BLOCK_ADD_ID_VALUE: u32 = 0x41f0;
+pub const BLOCK_ADD_ID_NAME: u32 = 0x41a4;
+pub const BLOCK_ADD_ID_TYPE: u32 = 0x41e7;
+pub const BLOCK_ADD_ID_EXTRA_DATA: u32 = 0x41ed;
+pub const NAME: u32 = 0x536e;
+pub const LANGUAGE: u32 = 0x22_b59c;
+pub const LANGUAGE_BCP47: u32 = 0x22_b59d;
+pub const CODEC_ID: u32 = 0x86;
+pub const CODEC_PRIVATE: u32 = 0x63a2;
+pub const CODEC_DELAY: u32 = 0x56aa;
+pub const SEEK_PRE_ROLL: u32 = 0x56bb;
+
+pub const VIDEO: u32 = 0xe0;
+pub const FLAG_INTERLACED: u32 = 0x9a;
+pub const FIELD_ORDER: u32 = 0x9d;
+pub const STEREO_MODE: u32 = 0x53b8;
+pub const ALPHA_MODE: u32 = 0x53c0;
+pub const PIXEL_WIDTH: u32 = 0xb0;
+pub const PIXEL_HEIGHT: u32 = 0xba;
+pub const PIXEL_CROP_BOTTOM: u32 = 0x54aa;
+pub const PIXEL_CROP_TOP: u32 = 0x54bb;
+pub const PIXEL_CROP_LEFT: u32 = 0x54cc;
+pub const PIXEL_CROP_RIGHT: u32 = 0x54dd;
+pub const DISPLAY_WIDTH: u32 = 0x54b0;
+pub const DISPLAY_HEIGHT: u32 = 0x54ba;
+pub const DISPLAY_UNIT: u32 = 0x54b2;
+pub const UNCOMPRESSED_FOURCC: u32 = 0x2e_b524;
+
+pub const COLOUR: u32 = 0x55b0;
+pub const MATRIX_COEFFICIENTS: u32 = 0x55b1;
+pub const BITS_PER_CHANNEL: u32 = 0x55b2;
+pub const CHROMA_SITING_HORZ: u32 = 0x55b7;
+pub const CHROMA_SITING_VERT: u32 = 0x55b8;
+pub const RANGE: u32 = 0x55b9;
+pub const TRANSFER_CHARACTERISTICS: u32 = 0x55ba;
+pub const PRIMARIES: u32 = 0x55bb;
+pub const MAX_CLL: u32 = 0x55bc;
+pub const MAX_FALL: u32 = 0x55bd;
+pub const MASTERING_METADATA: u32 = 0x55d0;
+pub const PRIMARY_R_X: u32 = 0x55d1;
+pub const PRIMARY_R_Y: u32 = 0x55d2;
+pub const PRIMARY_G_X: u32 = 0x55d3;
+pub const PRIMARY_G_Y: u32 = 0x55d4;
+pub const PRIMARY_B_X: u32 = 0x55d5;
+pub const PRIMARY_B_Y: u32 = 0x55d6;
+pub const WHITE_POINT_X: u32 = 0x55d7;
+pub const WHITE_POINT_Y: u32 = 0x55d8;
+pub const LUMINANCE_MAX: u32 = 0x55d9;
+pub const LUMINANCE_MIN: u32 = 0x55da;
+
+pub const PROJECTION: u32 = 0x7670;
+pub const PROJECTION_TYPE: u32 = 0x7671;
+pub const PROJECTION_PRIVATE: u32 = 0x7672;
+pub const PROJECTION_POSE_YAW: u32 = 0x7673;
+pub const PROJECTION_POSE_PITCH: u32 = 0x7674;
+pub const PROJECTION_POSE_ROLL: u32 = 0x7675;
+
+pub const AUDIO: u32 = 0xe1;
+pub const SAMPLING_FREQUENCY: u32 = 0xb5;
+pub const OUTPUT_SAMPLING_FREQUENCY: u32 = 0x78b5;
+pub const CHANNELS: u32 = 0x9f;
+pub const BIT_DEPTH: u32 = 0x6264;
+
+pub const CONTENT_ENCODINGS: u32 = 0x6d80;
+pub const CONTENT_ENCODING: u32 = 0x6240;
+pub const CONTENT_ENCODING_ORDER: u32 = 0x5031;
+pub const CONTENT_ENCODING_SCOPE: u32 = 0x5032;
+pub const CONTENT_ENCODING_TYPE: u32 = 0x5033;
+pub const CONTENT_COMPRESSION: u32 = 0x5034;
+pub const CONTENT_COMP_ALGO: u32 = 0x4254;
+pub const CONTENT_COMP_SETTINGS: u32 = 0x4255;
+
+pub const CUES: u32 = 0x1c53_bb6b;
+pub const CUE_POINT: u32 = 0xbb;
+pub const CUE_TIME: u32 = 0xb3;
+pub const CUE_TRACK_POSITIONS: u32 = 0xb7;
+pub const CUE_TRACK: u32 = 0xf7;
+pub const CUE_CLUSTER_POSITION: u32 = 0xf1;
+
+pub const ATTACHMENTS: u32 = 0x1941_a469;
+pub const ATTACHED_FILE: u32 = 0x61a7;
+pub const FILE_DESCRIPTION: u32 = 0x467e;
+pub const FILE_NAME: u32 = 0x466e;
+pub const FILE_MEDIA_TYPE: u32 = 0x4660;
+pub const FILE_DATA: u32 = 0x465c;
+pub const FILE_UID: u32 = 0x46ae;
+
+pub const CHAPTERS: u32 = 0x1043_a770;
+pub const EDITION_ENTRY: u32 = 0x45b9;
+pub const EDITION_UID: u32 = 0x45bc;
+pub const EDITION_FLAG_HIDDEN: u32 = 0x45bd;
+pub const EDITION_FLAG_DEFAULT: u32 = 0x45db;
+pub const EDITION_FLAG_ORDERED: u32 = 0x45dd;
+pub const CHAPTER_ATOM: u32 = 0xb6;
+pub const CHAPTER_UID: u32 = 0x73c4;
+pub const CHAPTER_STRING_UID: u32 = 0x5654;
+pub const CHAPTER_TIME_START: u32 = 0x91;
+pub const CHAPTER_TIME_END: u32 = 0x92;
+pub const CHAPTER_FLAG_HIDDEN: u32 = 0x98;
+pub const CHAPTER_FLAG_ENABLED: u32 = 0x4598;
+pub const CHAPTER_SEGMENT_UUID: u32 = 0x6e67;
+pub const CHAPTER_SEGMENT_EDITION_UID: u32 = 0x6ebc;
+pub const CHAPTER_DISPLAY: u32 = 0x80;
+pub const CHAP_STRING: u32 = 0x85;
+pub const CHAP_LANGUAGE: u32 = 0x437c;
+pub const CHAP_LANGUAGE_BCP47: u32 = 0x437d;
+
+pub const TAGS: u32 = 0x1254_c367;
+pub const TAG: u32 = 0x7373;
+pub const TARGETS: u32 = 0x63c0;
+pub const TARGET_TYPE_VALUE: u32 = 0x68ca;
+pub const TARGET_TYPE: u32 = 0x63ca;
+pub const TAG_TRACK_UID: u32 = 0x63c5;
+pub const TAG_EDITION_UID: u32 = 0x63c9;
+pub const TAG_CHAPTER_UID: u32 = 0x63c4;
+pub const TAG_ATTACHMENT_UID: u32 = 0x63c6;
+pub const SIMPLE_TAG: u32 = 0x67c8;
+pub const TAG_NAME: u32 = 0x45a3;
+pub const TAG_LANGUAGE: u32 = 0x447a;
+pub const TAG_LANGUAGE_BCP47: u32 = 0x447b;
+pub const TAG_DEFAULT: u32 = 0x4484;
+pub const TAG_STRING: u32 = 0x4487;
+pub const TAG_BINARY: u32 = 0x4485;
