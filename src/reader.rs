@@ -3,7 +3,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::io::{Read, Seek};
 
-use crate::block::{Block, Walker};
+use crate::block::{Block, Cluster, Walker};
 use crate::ebml::{self, Master};
 use crate::error::{Error, Result};
 use crate::frame::{Addition, Frame};
@@ -471,8 +471,8 @@ impl<R: Read + Seek> MkvFile<R> {
     /// from a time in nanoseconds on.
     ///
     /// This is the last key frame at or before the time that the index of the
-    /// file knows. Without an index for the track, all of its key frames are
-    /// looked at. If there is none before the time, it is the first one. Audio
+    /// file knows. Without an index for the track, it is found by looking into
+    /// the file at several places. If there is none before the time, it is the first one. Audio
     /// frames that are packed together count as one.
     ///
     /// The other tracks go on around the same place in the file: video tracks
@@ -507,27 +507,68 @@ impl<R: Read + Seek> MkvFile<R> {
         };
         let number = self.tracks[index].number;
         let is_before = |cue: &&Cue| scaled(cue.time, self.scale) <= time;
-        let cue_for = |track: Option<u64>| {
-            let cues = cues
-                .iter()
-                .filter(|cue| track.is_none_or(|t| cue.track == t));
-            let last = cues.filter(is_before).max_by_key(|cue| cue.time);
-            last.map(|cue| cue.cluster)
-        };
-        let (ours, any) = (cue_for(Some(number)), cue_for(None));
+        let before = || cues.iter().filter(is_before);
+        let ours = before().filter(|cue| cue.track == number);
+        let ours = ours.max_by_key(|cue| cue.time).map(|cue| cue.cluster);
+        // The index may be for another track, but it still tells where to look.
+        let low = before().max_by_key(|cue| cue.time);
+        let high = cues.iter().filter(|cue| !is_before(cue));
+        let high = high.min_by_key(|cue| cue.time);
+        let end = self.source.length;
+        let low = low.map_or(0, |cue| cue.cluster.min(end));
+        let high = high.map_or(end, |cue| cue.cluster.min(end));
         if let Some(cluster) = ours {
             if let Some(block) = self.last_key_frame_in(index, cluster, time)? {
                 return Ok(Some((cluster, block)));
             }
         }
-        // Another track may have an index, which gives a place to start from.
-        if let Some(start) = any.filter(|&start| start > self.first_cluster) {
-            if let Some(found) = self.scan(index, start, u64::MAX, time)? {
+        self.search(index, low.max(self.first_cluster), high, time)
+    }
+
+    /// Finds the same without an index for the track. The time is expected
+    /// between two places.
+    fn search(
+        &mut self,
+        index: usize,
+        mut low: u64,
+        mut high: u64,
+        time: i64,
+    ) -> Result<Option<(u64, u64)>> {
+        /// Going from cluster to cluster is faster over short distances.
+        const SHORT: u64 = 4 << 20;
+        while high.saturating_sub(low) > SHORT {
+            let middle = low + (high - low) / 2;
+            let cluster = Walker::search(&mut self.source, middle, high)?;
+            let is_before =
+                |cluster: &Cluster| cluster.time.is_some_and(|t| scaled(t, self.scale) <= time);
+            match cluster.filter(is_before) {
+                Some(cluster) => low = cluster.place,
+                None => high = middle,
+            }
+        }
+        if let Some(found) = self.scan(index, low, u64::MAX, time)? {
+            return Ok(Some(found));
+        }
+        // The last key frame is further back. Look at more and more.
+        let mut end = low;
+        let mut distance = SHORT;
+        while end > self.first_cluster {
+            let from = end.saturating_sub(distance);
+            distance = distance.saturating_mul(2);
+            let start = if from <= self.first_cluster {
+                self.first_cluster
+            } else {
+                match Walker::search(&mut self.source, from, end)? {
+                    Some(cluster) => cluster.place,
+                    None => continue,
+                }
+            };
+            if let Some(found) = self.scan(index, start, end, time)? {
                 return Ok(Some(found));
             }
-            return self.scan(index, self.first_cluster, start, time);
+            end = start;
         }
-        self.scan(index, self.first_cluster, u64::MAX, time)
+        Ok(None)
     }
 
     /// Looks for the last key frame at or before a time in the clusters that

@@ -198,6 +198,35 @@ impl Walker {
         }
     }
 
+    /// Searches for the first cluster that starts between two places, and that
+    /// begins with its time as it should. Data that looks like the ID of a
+    /// cluster is passed over that way.
+    pub fn search<R: Read + Seek>(
+        source: &mut Source<R>,
+        mut from: u64,
+        end: u64,
+    ) -> Result<Option<Cluster>> {
+        // There can be a checksum, for example, before the time.
+        const MAX_STEPS: usize = 4;
+        while let Some(place) = source.find(id::CLUSTER, from, end)? {
+            let mut walker = Walker::new(place);
+            for _ in 0..MAX_STEPS {
+                match walker.step(source) {
+                    Ok(Step::Other) => {}
+                    Err(Error::Io(error)) => return Err(Error::Io(error)),
+                    _ => break,
+                }
+                match walker.cluster {
+                    Some(cluster) if cluster.place != place => break,
+                    Some(cluster) if cluster.time.is_some() => return Ok(Some(cluster)),
+                    _ => {}
+                }
+            }
+            from = place + 1;
+        }
+        Ok(None)
+    }
+
     /// The place of the last block with a condition in the cluster at `place`.
     pub fn last_in_cluster<R: Read + Seek>(
         source: &mut Source<R>,

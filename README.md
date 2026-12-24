@@ -51,6 +51,9 @@ while let Some(frame) = file.next_frame()? {
 cargo run --release --example frames -- clip.mkv
 ```
 
+`examples/bench.rs` measures how fast a file is read and searched, and how much
+is asked of the disk for that.
+
 ### With r264-tracer
 
 For H.264 video (`V_MPEG4/ISO/AVC`), the decoder takes everything as it is:
