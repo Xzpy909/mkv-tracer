@@ -88,3 +88,4 @@ and MKVToolNix, and ffprobe listed the frames that the tests expect.
 ## License
 
 [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you prefer.
+The copyright line is in [NOTICE](NOTICE).
