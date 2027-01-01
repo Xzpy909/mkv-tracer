@@ -6,7 +6,7 @@ use std::io::{Read, Seek};
 use crate::block::{Block, Cluster, Walker};
 use crate::ebml::{self, Master};
 use crate::error::{Error, Result};
-use crate::frame::{Addition, Frame};
+use crate::frame::{Addition, Frame, FrameInfo};
 use crate::id;
 use crate::metadata::{Attachment, Edition, Info, Tag};
 use crate::source::{Element, Source};
@@ -378,11 +378,8 @@ impl<R: Read + Seek> MkvFile<R> {
             if let Some(frame) = self.pending.pop_front() {
                 return Ok(Some(frame));
             }
-            let Some(block) = self.walker.next_block(&mut self.source)? else {
+            let Some((index, block)) = self.next_wanted_block()? else {
                 return Ok(None);
-            };
-            let Some(index) = self.wanted_track(&block) else {
-                continue;
             };
             match self.read_frames(index, &block) {
                 Ok(frames) => self.pending.extend(frames),
@@ -394,6 +391,63 @@ impl<R: Read + Seek> MkvFile<R> {
             }
             self.states[index].start = Start::Now;
         }
+    }
+
+    /// Like [`MkvFile::next_frame`], but without reading the data of the frame.
+    /// This finds all frames of a large file much faster, because most of the
+    /// file is skipped.
+    ///
+    /// Only frames that are compressed, or packed together with others, are
+    /// read anyway. Both methods can be mixed.
+    pub fn next_frame_info(&mut self) -> Result<Option<FrameInfo>> {
+        if self.pending.is_empty() {
+            let Some((index, block)) = self.next_wanted_block()? else {
+                return Ok(None);
+            };
+            let track = &self.tracks[index];
+            let size = match track.has_encoded_frames() {
+                true => None,
+                false => block.size_of_single()?,
+            };
+            if let Some(size) = size {
+                let info = FrameInfo {
+                    track: track.number,
+                    time: self.time_of(index, &block),
+                    duration: (self.duration_of(index, &block)).or(track.default_duration),
+                    is_key: block.is_key,
+                    is_invisible: block.is_invisible,
+                    size,
+                };
+                self.states[index].start = Start::Now;
+                return Ok(Some(info));
+            }
+            // The same block again.
+            self.walker.go_back_to(&block);
+        }
+        Ok(self.next_frame()?.map(|frame| frame.info()))
+    }
+
+    /// The next block whose frames are to be returned, and the index of its track.
+    fn next_wanted_block(&mut self) -> Result<Option<(usize, Block)>> {
+        while let Some(block) = self.walker.next_block(&mut self.source)? {
+            if let Some(index) = self.wanted_track(&block) {
+                return Ok(Some((index, block)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// When the first frame of a block starts.
+    fn time_of(&self, index: usize, block: &Block) -> Option<i64> {
+        let track = &self.tracks[index];
+        block_time(track, self.scale, block).map(|time| time.saturating_sub(track.codec_delay))
+    }
+
+    /// How long all frames of a block take, if the block tells.
+    fn duration_of(&self, index: usize, block: &Block) -> Option<i64> {
+        let duration = block.duration? as f64;
+        let scale = self.tracks[index].timestamp_scale * self.scale as f64;
+        Some((duration * scale).round() as i64)
     }
 
     /// Returns the index of the track of a block, or `None` if its frames are
@@ -414,12 +468,8 @@ impl<R: Read + Seek> MkvFile<R> {
         let frames = block.frames(&mut self.source)?;
         let additions = block.additions(&mut self.source)?;
         let count = frames.len();
-        let time =
-            block_time(track, self.scale, block).map(|t| t.saturating_sub(track.codec_delay));
-        let block_duration = block.duration.map(|duration| {
-            let duration = duration as f64 * track.timestamp_scale * self.scale as f64;
-            duration.round() as i64
-        });
+        let time = self.time_of(index, block);
+        let block_duration = self.duration_of(index, block);
         // Where in the block each frame starts, if that can be known.
         let offset = |index: usize| match (track.default_duration, block_duration) {
             _ if index == 0 => Some(0),

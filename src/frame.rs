@@ -12,6 +12,25 @@ pub struct Frame {
     pub(crate) additions: Vec<Addition>,
 }
 
+/// What is known about a frame without its data, from
+/// [`MkvFile::next_frame_info`](crate::MkvFile::next_frame_info).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct FrameInfo {
+    /// Like [`Frame::track`].
+    pub track: u64,
+    /// Like [`Frame::time`].
+    pub time: Option<i64>,
+    /// Like [`Frame::duration`].
+    pub duration: Option<i64>,
+    /// Like [`Frame::is_key`].
+    pub is_key: bool,
+    /// Like [`Frame::is_invisible`].
+    pub is_invisible: bool,
+    /// How many bytes [`Frame::data`] would have.
+    pub size: u64,
+}
+
 /// More data for a frame, such as transparency or HDR10+ metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -26,6 +45,17 @@ pub struct Addition {
 }
 
 impl Frame {
+    pub(crate) fn info(&self) -> FrameInfo {
+        FrameInfo {
+            track: self.track,
+            time: self.time,
+            duration: self.duration,
+            is_key: self.is_key,
+            is_invisible: self.is_invisible,
+            size: self.data.len() as u64,
+        }
+    }
+
     /// The [number](crate::Track::number) of the track.
     pub fn track(&self) -> u64 {
         self.track
