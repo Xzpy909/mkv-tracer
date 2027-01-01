@@ -91,6 +91,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         Ok(())
     })?;
+    measure("find all", &counts, || {
+        let mut file = open()?;
+        while file.next_frame_info()?.is_some() {}
+        Ok(())
+    })?;
     for &track in &tracks {
         measure(&format!("read {track}"), &counts, || {
             let mut file = open()?;

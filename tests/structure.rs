@@ -418,3 +418,100 @@ fn reading_goes_on_after_a_failure() {
         assert_eq!(found, [0, 1, 2]);
     }
 }
+
+/// Each frame as track, time, duration, key flag and size, or `None` for an error.
+type Known = Option<(u64, Option<i64>, Option<i64>, bool, u64)>;
+
+fn known(file: &[u8], is_read: impl Fn(usize) -> bool) -> Vec<Known> {
+    let Ok(mut file) = MkvFile::open(Cursor::new(file.to_vec())) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for count in 0..1000 {
+        let next = if is_read(count) {
+            file.next_frame().map(|frame| {
+                let size = |f: &mkv_tracer::Frame| f.data().len() as u64;
+                frame.map(|f| (f.track(), f.time(), f.duration(), f.is_key(), size(&f)))
+            })
+        } else {
+            let info = file.next_frame_info();
+            info.map(|info| info.map(|f| (f.track, f.time, f.duration, f.is_key, f.size)))
+        };
+        match next {
+            Ok(Some(frame)) => found.push(Some(frame)),
+            Ok(None) => return found,
+            Err(_) => found.push(None),
+        }
+    }
+    panic!("no end");
+}
+
+#[test]
+fn frames_without_their_data() {
+    let stripped = master(0x6d80, &[compression(0, 3, b"abc")]);
+    let more = [unsigned(0x23e383, 24_000_000), unsigned(0x56aa, 1_000_000)];
+    let tracks = [
+        track(1, VIDEO, "V_VP8", &more),
+        track(2, AUDIO, "A_AC3", &[]),
+        track(3, VIDEO, "V_VP8", &[stripped]),
+    ];
+    let group = master(
+        BLOCK_GROUP,
+        &[
+            element(BLOCK, &block(1, 9, 0, b"grouped")),
+            unsigned(0x9b, 10),
+        ],
+    );
+    let blocks = [
+        simple_block(1, 0, KEY, &[7; 3000]),
+        simple_block(2, 0, KEY | 4, &[1, b'a', b'b', b'c', b'd']),
+        simple_block(3, 0, 0, b"def"),
+        group,
+        // Damaged lacing.
+        simple_block(2, 1, KEY | 2, &[1, 200, b'b']),
+        simple_block(1, 20, 8, b"last"),
+    ];
+    let good = file(&[
+        master(TRACKS, &tracks),
+        cluster(50, &blocks),
+        cluster(90, &blocks),
+    ]);
+    let all = known(&good, |_| true);
+    assert_eq!(all.iter().flatten().count(), 12);
+    assert_eq!(all[3].unwrap().4, 6);
+    assert_eq!(known(&good, |_| false), all);
+    assert_eq!(known(&good, |count| count % 2 == 0), all);
+    for end in 0..good.len() {
+        let cut = &good[..end];
+        assert_eq!(known(cut, |_| false), known(cut, |_| true), "{end}");
+    }
+}
+
+#[test]
+fn skips_what_is_not_needed() {
+    struct Counting(Cursor<Vec<u8>>, std::rc::Rc<std::cell::Cell<usize>>);
+    impl Read for Counting {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            let count = self.0.read(buffer)?;
+            self.1.set(self.1.get() + count);
+            Ok(count)
+        }
+    }
+    impl Seek for Counting {
+        fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+            self.0.seek(position)
+        }
+    }
+    let blocks: Vec<_> = (0..20)
+        .map(|n| simple_block(1, n, KEY, &[0; 100_000]))
+        .collect();
+    let file = file(&[video(), cluster(0, &blocks)]);
+    let count = std::rc::Rc::default();
+    let mut file = MkvFile::open(Counting(Cursor::new(file), std::rc::Rc::clone(&count))).unwrap();
+    let mut size = 0;
+    while let Some(info) = file.next_frame_info().unwrap() {
+        size += info.size;
+    }
+    assert_eq!(size, 2_000_000);
+    assert!(count.get() < 200_000, "{}", count.get());
+}

@@ -42,6 +42,15 @@ enum Lacing {
 }
 
 impl Block {
+    /// The size of the only frame, or `None` if several are packed together.
+    pub fn size_of_single(&self) -> Result<Option<u64>> {
+        let size = self.data.1 - self.data.0;
+        if size > BLOCK_LIMIT {
+            return Err(Error::Invalid("size of an element"));
+        }
+        Ok((self.lacing == Lacing::None).then_some(size))
+    }
+
     /// Reads the frames.
     pub fn frames<R: Read + Seek>(&self, source: &mut Source<R>) -> Result<Vec<Vec<u8>>> {
         let data = source.bytes(self.data.0, self.data.1, BLOCK_LIMIT)?;

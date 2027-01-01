@@ -37,7 +37,7 @@ mod source;
 mod track;
 
 pub use error::{Error, Result};
-pub use frame::{Addition, Frame};
+pub use frame::{Addition, Frame, FrameInfo};
 pub use metadata::{Attachment, Chapter, ChapterName, Edition, Info, Tag, TagEntry};
 pub use reader::MkvFile;
 pub use track::{

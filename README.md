@@ -21,6 +21,7 @@ public specifications (RFC 9559 and RFC 8794).
 | Packing | Several frames in a block (all kinds of lacing) |
 | Compression | Header stripping and zlib |
 | Additions | Transparency of VP8 and VP9, HDR10+ metadata and others |
+| Quick look | All frames without their data, so that most of the file is not read |
 | Seeking | To key frames, with or without an index in the file |
 | Live recordings | Files without index, duration or sizes |
 | Other parts | Title and other information, chapters, tags, attachments |

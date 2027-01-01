@@ -353,6 +353,11 @@ impl Track {
         })
     }
 
+    /// Whether the frames are stored in another way than decoders need them.
+    pub(crate) fn has_encoded_frames(&self) -> bool {
+        self.encodings.iter().any(|e| e.is_for_frames)
+    }
+
     /// Undoes compression of a frame, up to a limit for its size.
     pub(crate) fn decode(&self, mut data: Vec<u8>, limit: usize) -> Result<Vec<u8>> {
         for encoding in self.encodings.iter().filter(|e| e.is_for_frames) {
